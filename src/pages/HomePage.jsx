@@ -1,101 +1,119 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Header from "../components/Header";
 import Navigation from "../components/Navigation";
 import CategoryList from "../components/CategoryList";
 import ProductCard from "../components/ProductCard";
-import {
-  categories,
-  products,
-  userProfile as initialUserProfile,
-  mockLogin,
-  mockRegister,
-} from "../data/mockData";
+import { apiService } from "../services/api";
+import { userProfile as initialUserProfile } from "../data/mockData";
 
 const HomePage = () => {
   const [selectedCategory, setSelectedCategory] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [products, setProducts] = useState([]);
   const [cartItems, setCartItems] = useState([]);
+  // eslint-disable-next-line no-unused-vars
   const [userProfile, setUserProfile] = useState(initialUserProfile);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
 
-  const filteredProducts = selectedCategory
-    ? products.filter((product) => product.category === selectedCategory.name)
-    : products;
+  // Загрузка данных при монтировании
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    setIsLoading(true);
+    try {
+      const [categoriesData, productsData] = await Promise.all([
+        apiService.getMainCategories(),
+        apiService.getProducts({ is_featured: true }),
+      ]);
+      setCategories(categoriesData);
+      setProducts(productsData);
+    } catch (err) {
+      setError("Ошибка загрузки данных");
+      console.error("Error loading data:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleCategorySelect = async (category) => {
+    setSelectedCategory(category);
+    setIsLoading(true);
+    try {
+      const productsData = await apiService.getProducts({
+        category: category.id,
+      });
+      setProducts(productsData);
+    } catch (err) {
+      setError("Ошибка загрузки товаров");
+      console.error("Error loading products:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleShowAllProducts = async () => {
+    setSelectedCategory(null);
+    setIsLoading(true);
+    try {
+      const productsData = await apiService.getProducts();
+      setProducts(productsData);
+    } catch (err) {
+      setError("Ошибка загрузки товаров");
+      console.error("Error loading products:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleAddToCart = (product) => {
-    if (product.inStock) {
+    if (product.is_available) {
       setCartItems((prev) => [...prev, product]);
-      // Здесь можно добавить уведомление или другую логику
+      // Здесь можно добавить уведомление
     }
   };
 
-  const handleProfileClick = () => {
-    console.log("Profile clicked");
-    // Логика открытия профиля для авторизованного пользователя
+  const handleCreateProduct = () => {
+    // Переход на страницу создания продукта
+    window.location.href = "/product/create";
   };
 
-  const handleCartClick = () => {
-    console.log("Cart clicked");
-    // Логика открытия корзины
-  };
-
-  const handleLogin = async (loginData) => {
-    setIsLoading(true);
-    try {
-      const result = await mockLogin(loginData.email, loginData.password);
-      if (result.success) {
-        setUserProfile({
-          ...userProfile,
-          name: result.user.name,
-          avatar: result.user.avatar,
-          isLoggedIn: true,
-        });
-        console.log("Login successful:", result.user);
-      }
-    } catch (error) {
-      console.error("Login failed:", error.message);
-      // Здесь можно показать уведомление об ошибке
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleRegister = async (registerData) => {
-    setIsLoading(true);
-    try {
-      const result = await mockRegister(registerData);
-      if (result.success) {
-        setUserProfile({
-          ...userProfile,
-          name: result.user.name,
-          avatar: result.user.avatar,
-          isLoggedIn: true,
-        });
-        console.log("Registration successful:", result.user);
-      }
-    } catch (error) {
-      console.error("Registration failed:", error.message);
-      // Здесь можно показать уведомление об ошибке
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-600 mb-4">{error}</p>
+          <button
+            onClick={loadData}
+            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+          >
+            Повторить попытку
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Шапка */}
       <Header
         userProfile={userProfile}
         cartItemsCount={cartItems.length}
-        onProfileClick={handleProfileClick}
-        onCartClick={handleCartClick}
-        onLogin={handleLogin}
-        onRegister={handleRegister}
+        onProfileClick={() => {}}
+        onCartClick={() => {}}
       />
 
-      {/* Индикатор загрузки */}
-      {isLoading && (
-        <div className="fixed top-0 left-0 w-full h-1 bg-blue-600 z-50">
-          <div className="h-full bg-blue-400 animate-pulse"></div>
+      {/* Кнопка создания продукта (для админов) */}
+      {userProfile.isLoggedIn && userProfile.isStaff && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <button
+            onClick={handleCreateProduct}
+            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500"
+          >
+            + Добавить продукт
+          </button>
         </div>
       )}
 
@@ -109,60 +127,64 @@ const HomePage = () => {
       </div>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Индикатор загрузки */}
+        {isLoading && (
+          <div className="text-center py-8">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+            <p className="mt-4 text-gray-600">Загрузка...</p>
+          </div>
+        )}
+
         {/* Категории */}
-        <CategoryList
-          categories={categories}
-          onCategorySelect={setSelectedCategory}
-        />
+        {!isLoading && (
+          <CategoryList
+            categories={categories}
+            onCategorySelect={handleCategorySelect}
+          />
+        )}
 
         {/* Заголовок секции товаров */}
-        <div className="mt-8 mb-6">
-          <h2 className="text-2xl font-bold text-gray-900">
-            {selectedCategory ? selectedCategory.name : "Все товары"}
-          </h2>
-          {selectedCategory && (
-            <button
-              onClick={() => setSelectedCategory(null)}
-              className="mt-2 text-blue-600 hover:text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
-            >
-              ← Показать все товары
-            </button>
-          )}
-        </div>
+        {!isLoading && (
+          <div className="mt-8 mb-6">
+            <h2 className="text-2xl font-bold text-gray-900">
+              {selectedCategory
+                ? selectedCategory.name
+                : "Рекомендуемые товары"}
+            </h2>
+            {selectedCategory && (
+              <button
+                onClick={handleShowAllProducts}
+                className="mt-2 text-blue-600 hover:text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
+              >
+                ← Показать все товары
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Сетка товаров */}
-        <section
-          aria-label={`Список товаров: ${filteredProducts.length} товаров`}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
-        >
-          {filteredProducts.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              onAddToCart={handleAddToCart}
-            />
-          ))}
-        </section>
+        {!isLoading && products.length > 0 && (
+          <section
+            aria-label={`Список товаров: ${products.length} товаров`}
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+          >
+            {products.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onAddToCart={handleAddToCart}
+              />
+            ))}
+          </section>
+        )}
 
         {/* Сообщение если нет товаров */}
-        {filteredProducts.length === 0 && (
+        {!isLoading && products.length === 0 && (
           <div className="text-center py-12">
             <p className="text-gray-500 text-lg">Товары не найдены</p>
           </div>
         )}
       </main>
-
-      {/* Подвал */}
-      <footer
-        className="bg-white border-t border-gray-200 mt-12"
-        role="contentinfo"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <p className="text-center text-gray-600">
-            © 2024 Магазин. Все права защищены.
-          </p>
-        </div>
-      </footer>
     </div>
   );
 };

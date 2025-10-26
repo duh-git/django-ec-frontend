@@ -7,10 +7,11 @@ const Navigation = () => {
   const navItems = [
     { label: "Главная", href: "/", match: pathname === "/" },
     {
-      label: "Каталог",
-      href: "/catalog",
-      match: pathname.startsWith("/catalog"),
+        label: "Каталог",
+        href: "/catalog",
+        match: pathname.startsWith("/catalog"),
     },
+    { label: "Создать", href: "/product/create", match: pathname === "/product/create" },
   ];
 
   return (
