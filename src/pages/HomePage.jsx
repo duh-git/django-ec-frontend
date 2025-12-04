@@ -4,15 +4,12 @@ import Navigation from "../components/Navigation";
 import CategoryList from "../components/CategoryList";
 import ProductCard from "../components/ProductCard";
 import { apiService } from "../services/api";
-import { userProfile as initialUserProfile } from "../data/mockData";
+import SpecialOffers from "../components/SpecialOffers";
 
 const HomePage = () => {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
-  const [cartItems, setCartItems] = useState([]);
-  // eslint-disable-next-line no-unused-vars
-  const [userProfile, setUserProfile] = useState(initialUserProfile);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -29,7 +26,7 @@ const HomePage = () => {
         apiService.getProducts({ is_featured: true }),
       ]);
       setCategories(categoriesData);
-      setProducts(productsData);
+      setProducts(productsData.results || productsData);
     } catch (err) {
       setError("Ошибка загрузки данных");
       console.error("Error loading data:", err);
@@ -45,7 +42,7 @@ const HomePage = () => {
       const productsData = await apiService.getProducts({
         category: category.id,
       });
-      setProducts(productsData);
+      setProducts(productsData.results || productsData);
     } catch (err) {
       setError("Ошибка загрузки товаров");
       console.error("Error loading products:", err);
@@ -59,7 +56,7 @@ const HomePage = () => {
     setIsLoading(true);
     try {
       const productsData = await apiService.getProducts();
-      setProducts(productsData);
+      setProducts(productsData.results || productsData);
     } catch (err) {
       setError("Ошибка загрузки товаров");
       console.error("Error loading products:", err);
@@ -70,14 +67,19 @@ const HomePage = () => {
 
   const handleAddToCart = (product) => {
     if (product.is_available) {
-      setCartItems((prev) => [...prev, product]);
-      // Здесь можно добавить уведомление
+      // Здесь будет логика добавления в корзину
+      console.log("Added to cart:", product);
     }
   };
 
-  const handleCreateProduct = () => {
-    // Переход на страницу создания продукта
-    window.location.href = "/product/create";
+  const handleProfileClick = () => {
+    // Переход на страницу профиля
+    console.log("Profile clicked");
+  };
+
+  const handleCartClick = () => {
+    // Переход в корзину
+    console.log("Cart clicked");
   };
 
   if (error) {
@@ -99,23 +101,9 @@ const HomePage = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header
-        userProfile={userProfile}
-        cartItemsCount={cartItems.length}
-        onProfileClick={() => {}}
-        onCartClick={() => {}}
+        onProfileClick={handleProfileClick}
+        onCartClick={handleCartClick}
       />
-
-      {/* Кнопка создания продукта (для админов) */}
-      {userProfile.isLoggedIn && userProfile.isStaff && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-          <button
-            onClick={handleCreateProduct}
-            className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500"
-          >
-            + Добавить продукт
-          </button>
-        </div>
-      )}
 
       {/* Основная навигация */}
       <div className="bg-white border-b border-gray-200">
@@ -127,6 +115,8 @@ const HomePage = () => {
       </div>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <SpecialOffers />
+
         {/* Индикатор загрузки */}
         {isLoading && (
           <div className="text-center py-8">

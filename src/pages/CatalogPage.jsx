@@ -16,8 +16,13 @@ const CatalogPage = () => {
   const [inStockOnly, setInStockOnly] = useState(false);
   const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
+  const [brands, setBrands] = useState([]);
+  const [selectedBrands, setSelectedBrands] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  const searchParams = new URLSearchParams(location.search);
+  const searchQuery = searchParams.get("search") || "";
 
   // Находим текущую категорию и подкатегорию из URL
   const currentCategory = categories.find((cat) => cat.slug === categorySlug);
@@ -33,7 +38,20 @@ const CatalogPage = () => {
   // Загрузка продуктов при изменении категории или фильтров
   useEffect(() => {
     loadProducts();
-  }, [categorySlug, subcategorySlug, sortBy, priceRange, inStockOnly]);
+  }, [
+    categorySlug,
+    subcategorySlug,
+    sortBy,
+    priceRange,
+    inStockOnly,
+    selectedBrands,
+    searchQuery,
+  ]);
+
+  useEffect(() => {
+    loadCategories();
+    loadBrands();
+  }, []);
 
   const loadCategories = async () => {
     try {
@@ -42,6 +60,14 @@ const CatalogPage = () => {
     } catch (err) {
       setError("Ошибка загрузки категорий");
       console.error("Error loading categories:", err);
+    }
+  };
+  const loadBrands = async () => {
+    try {
+      const brandsData = await apiService.getBrands();
+      setBrands(brandsData);
+    } catch (err) {
+      console.error("Error loading brands:", err);
     }
   };
 
@@ -54,6 +80,15 @@ const CatalogPage = () => {
         price_max: priceRange[1],
         is_available: inStockOnly ? "true" : undefined,
       };
+
+      if (searchQuery) {
+        params.search = searchQuery;
+      }
+
+      // Добавляем фильтрацию по брендам
+      if (selectedBrands.length > 0) {
+        params.brand = selectedBrands.join(",");
+      }
 
       // Добавляем фильтрацию по категории
       if (currentSubcategory) {
@@ -92,6 +127,17 @@ const CatalogPage = () => {
     }
   };
 
+  const handleBrandToggle = (brandId) => {
+    setSelectedBrands((prev) =>
+      prev.includes(brandId)
+        ? prev.filter((id) => id !== brandId)
+        : [...prev, brandId]
+    );
+  };
+  const resetBrands = () => {
+    setSelectedBrands([]);
+  };
+
   const handleSubcategoryClick = (subcategory) => {
     if (currentSubcategory?.id === subcategory.id) {
       navigate(`/catalog/${currentCategory.slug}`);
@@ -104,6 +150,7 @@ const CatalogPage = () => {
     setSortBy("name");
     setPriceRange([0, 100000]);
     setInStockOnly(false);
+    setSelectedBrands([]);
   };
 
   const resetAll = () => {
@@ -337,6 +384,42 @@ const CatalogPage = () => {
                     ))}
                   </ul>
                 </nav>
+              </section>
+
+              {/* Фильтры по брендам */}
+              <section aria-labelledby="brands-filter-heading">
+                <h3
+                  id="brands-filter-heading"
+                  className="text-md font-semibold text-gray-900 mb-4"
+                >
+                  Бренды
+                </h3>
+                <div className="space-y-2 max-h-60 overflow-y-auto">
+                  {brands.map((brand) => (
+                    <label
+                      key={brand.id}
+                      className="flex items-center space-x-3 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedBrands.includes(brand.id)}
+                        onChange={() => handleBrandToggle(brand.id)}
+                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                      />
+                      <span className="text-sm text-gray-700">
+                        {brand.name}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {selectedBrands.length > 0 && (
+                  <button
+                    onClick={resetBrands}
+                    className="mt-2 text-sm text-blue-600 hover:text-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded"
+                  >
+                    Сбросить бренды
+                  </button>
+                )}
               </section>
 
               {/* Фильтр по цене */}

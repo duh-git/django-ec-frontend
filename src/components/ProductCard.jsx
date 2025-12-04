@@ -1,8 +1,6 @@
-import React from "react";
 import { useNavigate } from "react-router-dom";
 
-// const mediaUrl = "http://localhost:8000/";
-const mediaUrl = "http://192.168.0.4:8000/";
+const mediaUrl = "http://localhost:8000/";
 
 const ProductCard = ({ product, onAddToCart }) => {
   const navigate = useNavigate();
@@ -20,7 +18,7 @@ const ProductCard = ({ product, onAddToCart }) => {
   const imageUrl =
     product.primary_image?.image ||
     product.images?.[0]?.image_url ||
-    "https://via.placeholder.com/300x300?text=No+Image";
+    "media/products/no-photo.png";
 
   return (
     <article

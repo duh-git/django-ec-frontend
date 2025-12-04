@@ -7,6 +7,119 @@ import Navigation from "../components/Navigation";
 import { apiService } from "../services/api";
 import { userProfile } from "../data/mockData";
 
+// Компонент сводки оценок
+const RatingSummary = ({ reviews }) => {
+  const ratingDistribution = [0, 0, 0, 0, 0]; // 5,4,3,2,1 звезды
+  let totalReviews = reviews.length;
+  let averageRating = 0;
+
+  if (totalReviews > 0) {
+    reviews.forEach((review) => {
+      ratingDistribution[5 - review.rating]++; // Инвертируем индексы (5 звезд = индекс 0)
+    });
+    averageRating =
+      reviews.reduce((sum, review) => sum + review.rating, 0) / totalReviews;
+  }
+
+  return (
+    <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+      <h3 className="text-xl font-semibold text-gray-900 mb-4">
+        Сводка оценок
+      </h3>
+
+      <div className="flex flex-col md:flex-row gap-8">
+        {/* Средний рейтинг */}
+        <div className="flex flex-col items-center justify-center">
+          <div className="text-4xl font-bold text-gray-900 mb-2">
+            {averageRating.toFixed(1)}
+          </div>
+          <div className="flex text-yellow-400 text-lg mb-2">
+            {"★".repeat(Math.floor(averageRating))}
+            {"☆".repeat(5 - Math.floor(averageRating))}
+          </div>
+          <div className="text-sm text-gray-600">{totalReviews} отзывов</div>
+        </div>
+
+        {/* Распределение по звездам */}
+        <div className="flex-1 space-y-2">
+          {[5, 4, 3, 2, 1].map((stars, index) => {
+            const count = ratingDistribution[index];
+            const percentage =
+              totalReviews > 0 ? (count / totalReviews) * 100 : 0;
+
+            return (
+              <div key={stars} className="flex items-center space-x-3">
+                <span className="text-sm font-medium text-gray-700 w-8">
+                  {stars} ★
+                </span>
+                <div className="flex-1 bg-gray-200 rounded-full h-2">
+                  <div
+                    className="bg-yellow-400 h-2 rounded-full"
+                    style={{ width: `${percentage}%` }}
+                  ></div>
+                </div>
+                <span className="text-sm text-gray-600 w-12">{count}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Компонент отзыва
+const ReviewItem = ({ review }) => {
+  return (
+    <div className="border-b border-gray-200 pb-6 mb-6 last:border-b-0 last:mb-0">
+      <div className="flex justify-between items-start mb-3">
+        <div>
+          <h4 className="font-semibold text-gray-900">
+            {review.user_name || review.user_email}
+          </h4>
+          <div className="flex items-center space-x-1 mt-1">
+            <div className="flex text-yellow-400">
+              {"★".repeat(review.rating)}
+              {"☆".repeat(5 - review.rating)}
+            </div>
+            <span className="text-sm text-gray-500">
+              {new Date(review.created_at).toLocaleDateString("ru-RU")}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {review.comment && (
+        <p className="text-gray-700 leading-relaxed mb-3">{review.comment}</p>
+      )}
+
+      {review.admin_response && (
+        <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
+          <div className="flex items-start space-x-3">
+            <div className="flex-shrink-0 w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+              <svg
+                className="w-4 h-4 text-blue-600"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+              >
+                <path
+                  fillRule="evenodd"
+                  d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z"
+                  clipRule="evenodd"
+                />
+              </svg>
+            </div>
+            <div>
+              <h5 className="font-medium text-blue-900 mb-1">Ответ магазина</h5>
+              <p className="text-blue-800 text-sm">{review.admin_response}</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const ProductPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -17,6 +130,8 @@ const ProductPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
+  const [reviews, setReviews] = useState([]);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
 
   // Загрузка данных товара
   useEffect(() => {
@@ -35,11 +150,26 @@ const ProductPage = () => {
         limit: 4,
       });
       setRelatedProducts(related.results || related);
+
+      await loadReviews(productData.id);
     } catch (err) {
       setError("Товар не найден");
       console.error("Error loading product:", err);
     } finally {
       setIsLoading(false);
+    }
+  };
+  const loadReviews = async () => {
+    setReviewsLoading(true);
+    try {
+      // Предполагая, что у API есть endpoint для получения отзывов по продукту
+      const reviewsData = await apiService.request(`/products/${slug}/reviews`);
+      setReviews(reviewsData.results || reviewsData);
+    } catch (err) {
+      console.error("Error loading reviews:", err);
+      setReviews([]);
+    } finally {
+      setReviewsLoading(false);
     }
   };
 
@@ -105,9 +235,8 @@ const ProductPage = () => {
 
   const productImages =
     product.images && product.images.length > 0
-      ? //   ? product.images.map((img) => "http://localhost:8000" + img.image_url)
-        product.images.map((img) => "http://192.168.0.4:8000" + img.image_url)
-      : ["https://via.placeholder.com/600x600?text=No+Image"];
+      ? product.images.map((img) => "http://localhost:8000" + img.image_url)
+      : ["http://localhost:8000/media/products/no-photo.png"];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -302,8 +431,8 @@ const ProductPage = () => {
                   >
                     Удалить
                   </button>
-                  {/* )} */}
                 </div>
+                {/* )} */}
               </div>
             </div>
           </div>
@@ -325,7 +454,7 @@ const ProductPage = () => {
                 >
                   {tab === "description" && "Описание"}
                   {tab === "specifications" && "Характеристики"}
-                  {tab === "reviews" && "Отзывы"}
+                  {tab === "reviews" && `Отзывы (${reviews.length})`}
                 </button>
               ))}
             </nav>
@@ -360,8 +489,47 @@ const ProductPage = () => {
             )}
 
             {activeTab === "reviews" && (
-              <div className="space-y-4">
-                <p>Отзывы будут загружены здесь...</p>
+              <div className="space-y-6">
+                {/* Сводка оценок */}
+                <RatingSummary reviews={reviews} />
+
+                {/* Список отзывов */}
+                {reviewsLoading ? (
+                  <div className="text-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                    <p className="mt-2 text-gray-600">Загрузка отзывов...</p>
+                  </div>
+                ) : reviews.length > 0 ? (
+                  <div>
+                    {reviews.map((review) => (
+                      <ReviewItem key={review.id} review={review} />
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8">
+                    <div className="text-gray-400 mb-4">
+                      <svg
+                        className="w-16 h-16 mx-auto"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={1}
+                          d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"
+                        />
+                      </svg>
+                    </div>
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">
+                      Отзывов пока нет
+                    </h3>
+                    <p className="text-gray-600">
+                      Будьте первым, кто оставит отзыв об этом товаре
+                    </p>
+                  </div>
+                )}
               </div>
             )}
           </div>
